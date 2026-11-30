@@ -108,6 +108,8 @@ class MoonDataModel(TypedDict):
     previous_new_moon: datetime
     next_rising: datetime
     next_setting: datetime
+    next_transit: datetime | None
+    transit_altitude: float | None
     phase: float
     icon: str
     previous_rising: datetime
@@ -135,6 +137,8 @@ class MoonData:
         self.previous_new_moon = data["previous_new_moon"]
         self.next_rising = data["next_rising"]
         self.next_setting = data["next_setting"]
+        self.next_transit = data["next_transit"]
+        self.transit_altitude = data["transit_altitude"]
         self.phase = data["phase"]
         self.icon = data["icon"]
         self.previous_rising = data["previous_rising"]
@@ -779,6 +783,20 @@ class LocationData:
         """Return Moon Next Setting."""
 
         return self.moon_data.next_setting
+
+    @property
+    def moon_next_transit(self) -> datetime | None:
+        """Return Moon Next Transit (culmination, highest point in the sky)."""
+
+        return self.moon_data.next_transit
+
+    @property
+    def moon_transit_altitude(self) -> float | None:
+        """Return Moon Altitude at the Next Transit in degrees."""
+
+        if self.moon_data.transit_altitude is None:
+            return None
+        return round(self.moon_data.transit_altitude, 3)
 
     @property
     def moon_phase(self) -> float:

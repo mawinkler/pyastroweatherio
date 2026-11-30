@@ -1048,6 +1048,9 @@ class AstronomicalRoutines:
             obs, lambda: obs.previous_setting(ephem.Moon()), False, "Moon previous setting"
         )
 
+        # Next transit (culmination), the Moon's highest point in the sky
+        self._moon_data["next_transit"], self._moon_data["transit_altitude"] = self._moon_next_transit()
+
         # Next new Moon
         self._moon_data["next_new_moon"] = ephem.next_new_moon(self._forecast_time).datetime().replace(tzinfo=UTC)
 
@@ -1067,6 +1070,28 @@ class AstronomicalRoutines:
         self._calculate_moon_constellation()
         self._calculate_moon_phase_on_day()
         self._next_dark_night()
+
+    def _moon_next_transit(self) -> tuple[datetime | None, float | None]:
+        """Returns the Moon's next meridian transit and its altitude at that time.
+
+        The transit is the Moon's highest point of the day. Depending on the
+        Moon's declination and the latitude it can be below the horizon, in
+        which case the altitude is negative.
+        """
+
+        # Own observer, so the dates of the shared moon observer stay untouched
+        observer = self._get_moon_observer()
+        observer.date = self._forecast_time
+        moon = ephem.Moon()
+        try:
+            transit = observer.next_transit(moon)
+        except (ephem.CircumpolarError, ValueError) as e:
+            _LOGGER.debug("Moon next transit not found: %s", e)
+            return None, None
+
+        observer.date = transit
+        moon.compute(observer)
+        return transit.datetime().replace(tzinfo=UTC), deg(float(moon.alt))
 
     def _calculate_moon_altaz(self) -> None:
         """Calculates moon altitude and azimuth."""

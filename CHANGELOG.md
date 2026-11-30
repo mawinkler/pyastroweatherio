@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### New Features
+
+#### Moon transit
+
+- **`moon_next_transit`** and **`moon_transit_altitude`** (`helper_functions.py`, `dataclasses.py`): The time of the Moon's next meridian transit (culmination, its highest point in the sky) and its altitude at that moment, in degrees. The altitude is negative if the Moon stays below the horizon, e.g. a full Moon near midsummer north of the Arctic Circle. Requested in [astroweather#84](https://github.com/mawinkler/astroweather/issues/84).
+
 ## (2026-05-29)
 
 ### New Features
