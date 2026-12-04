@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.82.0 (2026-12-05)
+
+### New Features
+
+#### Imaging window
+
+- **`imaging_window_start`**, **`imaging_window_end`**, **`imaging_window_duration`**, **`imaging_window_condition`** and **`imaging_window_active`** (`night_planning.py`, `client.py`, `dataclasses.py`): The longest contiguous period of the coming astronomical night (from now on, if it is already dark) in which the hourly condition is at or above a threshold. The edges are clipped to astronomical dusk and dawn, so a window can start or end between full hours. Of two equally long periods the earlier one wins. The condition is the average of the hours in the window, the duration is in hours. All values are `None` if there is no such period.
+- **`imaging_window_threshold`** (`client.py`, `const.py`): New argument of `AstroWeather`, the minimum condition in percent, default `DEFAULT_IMAGING_WINDOW_THRESHOLD` (60).
+- The hourly forecast starts at the current hour. While a window is running, the client keeps its start from the previous update, so the start does not move forward with every update.
+
+#### Dew risk
+
+- **`dew_spread`**, **`dew_risk`** and **`dew_risk_from`** (`night_planning.py`, `dataclasses.py`): The spread between temperature and dew point in °C, whether it is below `DEW_SPREAD_THRESHOLD` (3 °C, the same threshold the condition's dew penalty uses), and when it first drops below it during the coming night.
+
+#### Other
+
+- **`night_interval()`** (`helper_functions.py`): Returns the start and end of the current or next astronomical night, or `None` if there is none, e.g. in polar summer.
+
+### Changes
+
+- **`get_location_data` uses a fresh hourly forecast** (`client.py`): It recalculates the hourly forecast when new weather data arrived. Before, it used the forecast of the previous `get_hourly_forecast` call, so the deep sky forecast lagged one update behind.
+
 ## 0.81.0 (2026-11-30)
 
 ### New Features

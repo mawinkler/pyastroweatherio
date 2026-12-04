@@ -1381,6 +1381,17 @@ class AstronomicalRoutines:
             return True
         return False
 
+    def night_interval(self) -> tuple[datetime, datetime] | None:
+        """Returns start and end of the current (or next) astronomical night, or None
+        if there is no astronomical darkness (e.g. summer at high latitudes)."""
+
+        if self._sun_data.get("next_rising_astro") is None or self._sun_data.get("next_setting_astro") is None:
+            return None
+        start = self._night_start_timestamp()
+        if start is None:
+            return None
+        return start, self._sun_data["next_rising_astro"]
+
     def _night_start_timestamp(self):
         """Returns the start of the current (or next) astronomical night."""
         if self._astronomical_darkness():

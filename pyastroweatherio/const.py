@@ -185,6 +185,7 @@ DEFAULT_CONDITION_CALM_WEIGHT = 2
 CONDITION_PLAIN = ["excellent", "good", "fair", "poor", "bad"]
 CONDITION = ["█", "▆", "▄", "▂", "▁"]
 DEEP_SKY_THRESHOLD = 75
+DEFAULT_IMAGING_WINDOW_THRESHOLD = 60  # minimum condition % for the imaging window (Good)
 DARK_NIGHT_MAX_ILLUMINANCE = 0.05  # max (phase_fraction × sin(altitude)) for a dark night
 
 # #####################################################
