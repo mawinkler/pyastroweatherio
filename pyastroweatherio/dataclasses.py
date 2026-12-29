@@ -710,7 +710,16 @@ class LocationData:
 
     @property
     def sun_next_rising(self) -> datetime:
-        """Return Sun Next Rising (apparent, i.e. true horizon crossing)."""
+        """Return Sun Next Rising Civil (start of civil twilight, -6 degrees).
+
+        For the actual sunrise use sun_next_sunrise.
+        """
+
+        return self.sun_data.next_rising_civil
+
+    @property
+    def sun_next_sunrise(self) -> datetime:
+        """Return the actual Sun Next Rising (apparent horizon, -0:50)."""
 
         return self.sun_data.next_rising_visual
 
@@ -728,7 +737,16 @@ class LocationData:
 
     @property
     def sun_next_setting(self) -> datetime:
-        """Return Sun Next Setting (apparent, i.e. true horizon crossing)."""
+        """Return Sun Next Setting Civil (end of civil twilight, -6 degrees).
+
+        For the actual sunset use sun_next_sunset.
+        """
+
+        return self.sun_data.next_setting_civil
+
+    @property
+    def sun_next_sunset(self) -> datetime:
+        """Return the actual Sun Next Setting (apparent horizon, -0:50)."""
 
         return self.sun_data.next_setting_visual
 
