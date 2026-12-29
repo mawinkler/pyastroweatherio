@@ -1310,9 +1310,12 @@ class AstronomicalRoutines:
 
         self._darkness_data["deep_sky_darkness_moon_rises"] = self._deep_sky_darkness_moon_rises()
         self._darkness_data["deep_sky_darkness_moon_sets"] = self._deep_sky_darkness_moon_sets()
-        self._darkness_data["deep_sky_darkness_moon_always_up"] = self._deep_sky_darkness_moon_always_up()
-        self._darkness_data["deep_sky_darkness_moon_always_down"] = self._deep_sky_darkness_moon_always_down()
-        self._darkness_data["deep_sky_darkness"] = self._deep_sky_darkness()
+        always_up, always_down = self._whole_night_moon_flags()
+        self._darkness_data["deep_sky_darkness_moon_always_up"] = always_up
+        self._darkness_data["deep_sky_darkness_moon_always_down"] = always_down
+        self._darkness_data["deep_sky_darkness"] = self._deep_sky_darkness(
+            always_up=always_up, always_down=always_down
+        )
 
         dd = DarknessDataModel(self._darkness_data)
         try:
@@ -1327,7 +1330,7 @@ class AstronomicalRoutines:
 
         return (self._sun_data["next_rising_astro"] - self._night_start_timestamp()).total_seconds()
 
-    def _deep_sky_darkness(self) -> float:
+    def _deep_sky_darkness(self, *, always_up: bool, always_down: bool) -> float:
         """Returns the remaining timespan of deep sky darkness."""
 
         dsd = timedelta(0)
@@ -1346,7 +1349,7 @@ class AstronomicalRoutines:
                     dsd = self._sun_data["next_rising_astro"] - self._moon_data["next_setting"]
                     _LOGGER.debug(f"DSD: Sun down, Moon sets {dsd}")
 
-            if self._deep_sky_darkness_moon_always_down():
+            if always_down:
                 dsd = self._sun_data["next_rising_astro"] - self._forecast_time
                 _LOGGER.debug(f"DSD: Moon always down {dsd}")
             else:
@@ -1362,11 +1365,11 @@ class AstronomicalRoutines:
                 dsd = self._sun_data["next_rising_astro"] - self._moon_data["next_setting"]
                 _LOGGER.debug(f"DSD: Sun up, Moon sets {dsd}")
 
-            if self._deep_sky_darkness_moon_always_down():
+            if always_down:
                 dsd = self._sun_data["next_rising_astro"] - self._sun_data["next_setting_astro"]
                 _LOGGER.debug(f"DSD: Sun up, Moon down {dsd}")
 
-        if self._deep_sky_darkness_moon_always_up():
+        if always_up:
             dsd = timedelta(0)
             _LOGGER.debug(f"DSD: Moon always up {dsd}")
         else:
@@ -1434,28 +1437,22 @@ class AstronomicalRoutines:
             return True
         return False
 
-    def _deep_sky_darkness_moon_always_up(self) -> bool:
-        """Returns true if moon is up during astronomical night."""
+    def _whole_night_moon_flags(self) -> tuple[bool, bool]:
+        """Return (always up, always down) for the current or next astronomical night."""
+        interval = self.night_interval()
+        if interval is None:
+            return False, False
+        dusk, dawn = interval
 
-        start_timestamp = self._night_start_timestamp()
+        # Anchor the search at dusk, even if the forecast is made after moonset.
+        # Match PyEphem's rise/set convention: upper limb at the observer's horizon.
+        observer = self._get_moon_observer()
+        observer.date = dusk
+        moon = ephem.Moon(observer)
+        up_at_dusk = moon.alt + moon.radius > observer.horizon
 
-        if (
-            self._moon_data["next_rising"] < start_timestamp
-            and self._moon_data["next_setting"] > self._sun_data["next_rising_astro"]
-        ):
-            _LOGGER.debug("DSD: Moon is up during astronomical night")
-            return True
-        return False
-
-    def _deep_sky_darkness_moon_always_down(self) -> bool:
-        """Returns true if moon is down during astronomical night."""
-
-        start_timestamp = self._night_start_timestamp()
-
-        if (
-            self._moon_data["previous_setting"] < start_timestamp
-            and self._moon_data["next_rising"] > self._sun_data["next_rising_astro"]
-        ):
-            _LOGGER.debug("DSD: Moon is down during astronomical night")
-            return True
-        return False
+        crossing = observer.next_setting if up_at_dusk else observer.next_rising
+        change = self._ephem_find_event(observer, lambda: crossing(moon), True, "Moon crossing after dusk")
+        if change is None or change < dawn:
+            return False, False
+        return up_at_dusk, not up_at_dusk
