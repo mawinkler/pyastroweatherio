@@ -34,6 +34,7 @@ from pyastroweatherio.const import (
     DEFAULT_CONDITION_SEEING_WEIGHT,
     DEFAULT_CONDITION_TRANSPARENCY_WEIGHT,
     DEFAULT_ELEVATION,
+    DEFAULT_IMAGING_WINDOW_THRESHOLD,
     DEFAULT_LATITUDE,
     DEFAULT_LONGITUDE,
     DEFAULT_TIMEOUT,
@@ -73,6 +74,13 @@ from pyastroweatherio.helper_functions import (
     AstronomicalRoutines,
     AtmosphericRoutines,
 )
+from pyastroweatherio.night_planning import (
+    HourlySample,
+    ImagingWindow,
+    find_dew_risk_from,
+    find_imaging_window,
+    keep_window_start,
+)
 
 _LOGGER = logging.getLogger(__name__)
 _NOT_AVAILABLE = -9999
@@ -100,6 +108,7 @@ class AstroWeather:
         test_datetime=None,
         experimental_features=False,
         forecast_model=None,
+        imaging_window_threshold=DEFAULT_IMAGING_WINDOW_THRESHOLD,
     ):
         if not -90 <= latitude <= 90:
             raise ValueError(f"Latitude must be between -90 and 90, got {latitude}")
@@ -131,6 +140,8 @@ class AstroWeather:
         self._test_datetime = test_datetime
         self._experimental_features = experimental_features
         self._forecast_model = forecast_model
+        self._imaging_window_threshold = imaging_window_threshold
+        self._imaging_window: ImagingWindow | None = None
         # Open-Meteo
         # DWD Germany: icon_seamless
         # Met.no: metno_seamless
@@ -143,8 +154,9 @@ class AstroWeather:
         # Whether GFS supplementary data was available in the last update
         self._has_gfs_data: bool = False
 
-        # Forecast data
+        # Forecast data and the weather data it was calculated from
         self._forecast_data = None
+        self._forecast_data_timestamp = None
 
         # Astro Routines
         self._astro_routines = AstronomicalRoutines(
@@ -696,6 +708,12 @@ class AstroWeather:
             _LOGGER.error(f"Failed to parse location data model data: {time_data}")
             _LOGGER.error(ve)
 
+        # The night planning and the deep sky forecast need the hourly forecast of the
+        # current weather data, not the one of the previous update.
+        if self._forecast_data is None or self._forecast_data_timestamp != self._weather_data_timestamp:
+            await self._get_forecast_data(FORECAST_TYPE_HOURLY, 72)
+        imaging_window, dew_risk_from = self._plan_night(now if self._test_datetime is None else self._test_datetime)
+
         item = LocationDataModel(
             {
                 # Time data
@@ -714,6 +732,8 @@ class AstroWeather:
                 "deepsky_forecast": await self._get_deepsky_forecast(),
                 "condition_data": await self._get_condition(now),
                 "gfs_supplementary_data": self._has_gfs_data,
+                "imaging_window": imaging_window,
+                "dew_risk_from": dew_risk_from,
                 # Uptonight objects
                 "uptonight": await self._get_deepsky_objects(),
                 "uptonight_bodies": await self._get_bodies(),
@@ -728,6 +748,34 @@ class AstroWeather:
             _LOGGER.error(ve)
 
         return items
+
+    def _plan_night(self, now: datetime) -> tuple[ImagingWindow | None, datetime | None]:
+        """Finds tonight's best imaging window and when dew becomes a risk."""
+
+        now = now.replace(microsecond=0, tzinfo=UTC)
+        night = self._astro_routines.night_interval()
+        if night is None or not self._forecast_data:
+            _LOGGER.debug("No astronomical night or no forecast data, no imaging window")
+            self._imaging_window = None
+            return None, None
+        night_start, night_end = night
+
+        samples = [
+            HourlySample(
+                time=pd.Timestamp(f.forecast_time).to_pydatetime(),
+                condition=f.condition_percentage,
+                dew_spread=f.condition_data.temp2m - f.condition_data.dewpoint2m,
+            )
+            for f in self._forecast_data
+        ]
+
+        window = find_imaging_window(samples, night_start, night_end, self._imaging_window_threshold, now)
+        window = keep_window_start(self._imaging_window, window, now)
+        self._imaging_window = window
+        dew_risk_from = find_dew_risk_from(samples, night_start, night_end, DEW_SPREAD_THRESHOLD, now)
+        _LOGGER.debug("Night %s - %s, imaging window %s, dew risk from %s", night_start, night_end, window, dew_risk_from)
+
+        return window, dew_risk_from
 
     @typechecked
     async def _get_forecast_data(self, forecast_type, hours_to_show) -> List[ForecastData]:
@@ -798,6 +846,7 @@ class AstroWeather:
                 break
 
         self._forecast_data = items
+        self._forecast_data_timestamp = self._weather_data_timestamp
 
         _LOGGER.debug("Forceast Length: %s", str(len(items)))
 

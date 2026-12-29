@@ -2,15 +2,18 @@
 
 import math
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TypedDict
 
 from typeguard import typechecked
+
+from pyastroweatherio.night_planning import ImagingWindow
 
 from pyastroweatherio.const import (
     CONDITION,
     CONDITION_PLAIN,
     DEEP_SKY_THRESHOLD,
+    DEW_SPREAD_THRESHOLD,
     LIFTED_INDEX_PLAIN,
     LIFTED_INDEX_RANGE,
     LIFTED_INDEX_VALUE,
@@ -112,6 +115,8 @@ class MoonDataModel(TypedDict):
     previous_new_moon: datetime
     next_rising: datetime
     next_setting: datetime
+    next_transit: datetime | None
+    transit_altitude: float | None
     phase: float
     icon: str
     previous_rising: datetime
@@ -139,6 +144,8 @@ class MoonData:
         self.previous_new_moon = data["previous_new_moon"]
         self.next_rising = data["next_rising"]
         self.next_setting = data["next_setting"]
+        self.next_transit = data["next_transit"]
+        self.transit_altitude = data["transit_altitude"]
         self.phase = data["phase"]
         self.icon = data["icon"]
         self.previous_rising = data["previous_rising"]
@@ -480,6 +487,8 @@ class LocationDataModel(TypedDict):
     deepsky_forecast: list
     condition_data: ConditionData
     gfs_supplementary_data: bool
+    imaging_window: ImagingWindow | None
+    dew_risk_from: datetime | None
     uptonight: list
     uptonight_bodies: list
     uptonight_comets: list
@@ -501,6 +510,8 @@ class LocationData:
         self.deepsky_forecast = data["deepsky_forecast"]
         self.condition_data = data["condition_data"]
         self.gfs_supplementary_data = data["gfs_supplementary_data"]
+        self._imaging_window = data["imaging_window"]
+        self._dew_risk_from = data["dew_risk_from"]
         self._uptonight = data["uptonight"]
         self._uptonight_bodies = data["uptonight_bodies"]
         self._uptonight_comets = data["uptonight_comets"]
@@ -785,6 +796,20 @@ class LocationData:
         return self.moon_data.next_setting
 
     @property
+    def moon_next_transit(self) -> datetime | None:
+        """Return Moon Next Transit (culmination, highest point in the sky)."""
+
+        return self.moon_data.next_transit
+
+    @property
+    def moon_transit_altitude(self) -> float | None:
+        """Return Moon Altitude at the Next Transit in degrees."""
+
+        if self.moon_data.transit_altitude is None:
+            return None
+        return round(self.moon_data.transit_altitude, 3)
+
+    @property
     def moon_phase(self) -> float:
         """Return Moon Phase."""
 
@@ -943,6 +968,61 @@ class LocationData:
         if len(self.deepsky_forecast) > 0:
             nightly_conditions = self.deepsky_forecast[1]
             return nightly_conditions.precipitation_amount6
+
+    # #########################################################################
+    # Night planning
+    # #########################################################################
+    @property
+    def imaging_window_start(self) -> datetime | None:
+        """Return the start of tonight's best imaging window."""
+
+        return self._imaging_window.start if self._imaging_window is not None else None
+
+    @property
+    def imaging_window_end(self) -> datetime | None:
+        """Return the end of tonight's best imaging window."""
+
+        return self._imaging_window.end if self._imaging_window is not None else None
+
+    @property
+    def imaging_window_duration(self) -> float | None:
+        """Return the duration of tonight's best imaging window in hours."""
+
+        if self._imaging_window is None:
+            return None
+        return round(self._imaging_window.duration.total_seconds() / 3600, 1)
+
+    @property
+    def imaging_window_condition(self) -> int | None:
+        """Return the average condition percentage during tonight's best imaging window."""
+
+        return self._imaging_window.condition if self._imaging_window is not None else None
+
+    @property
+    def imaging_window_active(self) -> bool:
+        """Return True while the imaging window is running."""
+
+        if self._imaging_window is None:
+            return False
+        return self._imaging_window.start <= datetime.now(UTC) < self._imaging_window.end
+
+    @property
+    def dew_spread(self) -> float:
+        """Return the spread between temperature and dew point."""
+
+        return round(self.temp2m - self.dewpoint2m, 1)
+
+    @property
+    def dew_risk(self) -> bool:
+        """Return True if dew is likely to form."""
+
+        return self.temp2m - self.dewpoint2m < DEW_SPREAD_THRESHOLD
+
+    @property
+    def dew_risk_from(self) -> datetime | None:
+        """Return when the dew risk begins during the rest of tonight."""
+
+        return self._dew_risk_from
 
     # #########################################################################
     # UpTonight
