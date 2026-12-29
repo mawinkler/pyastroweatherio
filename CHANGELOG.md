@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- **Whole-night Moon visibility** (`helper_functions.py`, #7, #8, thanks @kekke-9NC): `deep_sky_darkness_moon_always_down` and `deep_sky_darkness_moon_always_up` now check whether the Moon is up at astronomical dusk and whether it rises or sets before dawn. Before, they only compared single rise and set times, so a Moon that was already up at dusk and set during the night counted as "down all night", and vice versa. This overstated the deep sky darkness, e.g. almost 6 h instead of about 2.5 h. The result no longer changes when the data is updated during the night.
+
 ## 0.82.0 (2026-12-05)
 
 ### New Features
