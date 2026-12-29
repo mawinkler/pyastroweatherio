@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### New Features
+
+- **`sun_next_sunrise`** and **`sun_next_sunset`** (`helper_functions.py`, `dataclasses.py`, `const.py`, #6, thanks @jan-tdy): The actual sunrise and sunset, i.e. when the center of the Sun is 50' below the horizon (standard refraction plus the Sun's radius, `VISUAL_HORIZON = "-0:50"`). This matches the USNO, Stellarium and Cartes du Ciel. `SunData` has the new fields `next_rising_visual` and `next_setting_visual`. `_get_sun_observer` now also accepts the horizon as an ephem angle string.
+- `sun_next_rising` and `sun_next_setting` are unchanged: they still return the end and start of civil twilight (−6°), as before. Their docstrings now say so.
+
 ### Bug Fixes
 
 - **Whole-night Moon visibility** (`helper_functions.py`, #7, #8, thanks @kekke-9NC): `deep_sky_darkness_moon_always_down` and `deep_sky_darkness_moon_always_up` now check whether the Moon is up at astronomical dusk and whether it rises or sets before dawn. Before, they only compared single rise and set times, so a Moon that was already up at dusk and set during the night counted as "down all night", and vice versa. This overstated the deep sky darkness, e.g. almost 6 h instead of about 2.5 h. The result no longer changes when the data is updated during the night.

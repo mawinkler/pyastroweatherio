@@ -70,9 +70,11 @@ class SunDataModel(TypedDict):
     next_rising_astro: datetime
     next_rising_civil: datetime
     next_rising_nautical: datetime
+    next_rising_visual: datetime
     next_setting_astro: datetime
     next_setting_civil: datetime
     next_setting_nautical: datetime
+    next_setting_visual: datetime
     previous_rising_astro: datetime
     previous_setting_astro: datetime
     constellation: str
@@ -88,9 +90,11 @@ class SunData:
         self.next_rising_astro = data["next_rising_astro"]
         self.next_rising_civil = data["next_rising_civil"]
         self.next_rising_nautical = data["next_rising_nautical"]
+        self.next_rising_visual = data["next_rising_visual"]
         self.next_setting_astro = data["next_setting_astro"]
         self.next_setting_civil = data["next_setting_civil"]
         self.next_setting_nautical = data["next_setting_nautical"]
+        self.next_setting_visual = data["next_setting_visual"]
         self.previous_rising_astro = data["previous_rising_astro"]
         self.previous_setting_astro = data["previous_setting_astro"]
         self.constellation = data["constellation"]
@@ -706,9 +710,18 @@ class LocationData:
 
     @property
     def sun_next_rising(self) -> datetime:
-        """Return Sun Next Rising Civil."""
+        """Return Sun Next Rising Civil (start of civil twilight, -6 degrees).
+
+        For the actual sunrise use sun_next_sunrise.
+        """
 
         return self.sun_data.next_rising_civil
+
+    @property
+    def sun_next_sunrise(self) -> datetime:
+        """Return the actual Sun Next Rising (apparent horizon, -0:50)."""
+
+        return self.sun_data.next_rising_visual
 
     @property
     def sun_next_rising_nautical(self) -> datetime:
@@ -724,9 +737,18 @@ class LocationData:
 
     @property
     def sun_next_setting(self) -> datetime:
-        """Return Next Setting Civil."""
+        """Return Sun Next Setting Civil (end of civil twilight, -6 degrees).
+
+        For the actual sunset use sun_next_sunset.
+        """
 
         return self.sun_data.next_setting_civil
+
+    @property
+    def sun_next_sunset(self) -> datetime:
+        """Return the actual Sun Next Setting (apparent horizon, -0:50)."""
+
+        return self.sun_data.next_setting_visual
 
     @property
     def sun_next_setting_nautical(self) -> datetime:
